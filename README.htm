@@ -112,14 +112,13 @@ pre.mermaid{
 }
 </style>
 <h1 id="delphi-vcl-styledcomponents">Delphi VCL StyledComponents</h1>
-<!-- raw HTML omitted -->
+<!-- badges -->
 <p><a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-green.svg" alt="License: Apache" /></a>
 <a href="https://github.com/EtheaDev/StyledComponents/releases"><img src="https://img.shields.io/github/v/release/EtheaDev/StyledComponents?label=release&amp;color=blue" alt="Latest release" /></a>
 <a href="https://www.embarcadero.com/products/delphi"><img src="https://img.shields.io/badge/Delphi-XE6%2B-e62329.svg" alt="Delphi XE6+" /></a>
 <a href="https://docwiki.embarcadero.com/RADStudio/en/Main_Page"><img src="https://img.shields.io/badge/Platform-VCL-8a2be2.svg" alt="Platform: VCL" /></a>
 <a href="https://www.microsoft.com/windows"><img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d6.svg" alt="Windows 10 and 11" /></a></p>
 <h2 id="components-similar-to-delphi-vcl-buttons-panels-toolbar-dbnavigator-bindnavigator-buttongroup-and-categorybuttons-with-custom-graphic-styles-and-an-advanced-full-customizable-taskdialog-also-with-animations">Components similar to Delphi VCL Buttons, Panels, Toolbar, DbNavigator, BindNavigator, ButtonGroup and CategoryButtons with Custom Graphic Styles, and an advanced, full-customizable TaskDialog, also with animations!</h2>
-<h3 id="actual-official-version-470">Actual official version: 4.7.0</h3>
 <hr />
 <h2 id="setup-for-installation-of-components">Setup for Installation of Components</h2>
 <p>An easy “Installer” read-to-use is located in the Release area: <a href="https://github.com/EtheaDev/StyledComponents/releases/latest/download/StyledComponents_Setup.exe">Download the Installer</a>.</p>
@@ -467,6 +466,14 @@ TaskDialog -&gt; StyledTaskDialog</p>
 It also contains performance benchmarks (<code>StyledPerfTests</code>) that count heap allocations and time per paint and fail above a ceiling, locking the 4.3.0 optimizations against regressions.
 Run <code>Test\run_tests.cmd [Win32|Win64] [Debug|Release]</code>: it builds the project and writes a NUnit XML report in <code>Test\Bin\&lt;Platform&gt;\&lt;Config&gt;</code>.</p>
 <h3 id="release-notes">RELEASE NOTES</h3>
+<p>19 Dec 2026 - version 4.7.1</p>
+<ul>
+<li>Fixed stack overflow of TStyledToolbar with Alt+letter on a form without a menu (issue #123)</li>
+<li>Fixed TStyledButtonItem using a freed category after being moved to another one (issue #124)</li>
+<li>Fixed a styled button clicked by the release of Space whose press it had not received (issue #125)</li>
+<li>Fixed the “&amp;” disappearing from title, text and footer of the styled dialogs: it is now shown as is, “&amp;&amp;” as one “&amp;” (issue #126)</li>
+<li>The test suite now has 174 tests</li>
+</ul>
 <p>23 Nov 2026 - version 4.7.0</p>
 <ul>
 <li>New: a double click on a Styled Button in the Form Designer now works as on a standard VCL button and opens the code editor on the OnClick handler, creating it when it does not exist (issue #121). The Styled Button Editor is still the first item of the context menu (right click). It applies to TStyledGraphicButton, TStyledSpeedButton, TStyledButton, TStyledBitBtn, TStyledToolButton, TStyledAnimatedButton, TStyledAnimatedToolButton and TStyledPanel, which no longer opens its editor with a double click</li>
@@ -528,7 +535,7 @@ Run <code>Test\run_tests.cmd [Win32|Win64] [Debug|Release]</code>: it builds the
 <li>Fixed TStyledTaskDialog: the dialog no longer depends on the form that called it (when that form was destroyed while the dialog was modal the dialog was destroyed with it and freed twice) and it opens on the monitor of the calling form, centered on it</li>
 <li>Installer: the “ReadMe” entry in the Start menu group, and Vcl.TemplateButtonStyles.pas (the template to create custom style families) is now installed</li>
 <li>Demo: new tab “Angular M3 Buttons” in the Styled Buttons page (light/dark colour scheme, all the appearances, icon buttons, FAB and ModalResult buttons); new Help button (F1) in the toolbar that opens the online documentation page of the demo that is open</li>
-<li>New PowerShell scripts to build from the command line all the packages (packages\BuildAllPackages<!-- raw HTML omitted -->.ps1) and the demo (Demos\BuildDemo<!-- raw HTML omitted -->.ps1, BuildAllDemos.ps1) for every Delphi version from XE6 to Delphi 13</li>
+<li>New PowerShell scripts to build from the command line all the packages (packages\BuildAllPackages<Delphi version>.ps1) and the demo (Demos\BuildDemo<Delphi version>.ps1, BuildAllDemos.ps1) for every Delphi version from XE6 to Delphi 13</li>
 <li>Documentation: every component now has a page with examples and a complete reference of properties, methods and events (also the animated components and TStyledToolButton, TStyledPanel, TStyledSpeedButton, TStyledBitBtn, TStyledGraphicButton, TStyledBindNavigator), new page about the Angular Material 3 families; the links to the old wiki now point to the online documentation. The test suite now has 106 tests</li>
 </ul>
 <p>2 Oct 2026 - version 4.3.1</p>

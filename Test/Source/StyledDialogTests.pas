@@ -148,6 +148,37 @@ type
     procedure IntervalBelowTheMinimum_IsRaised;
   end;
 
+  /// <summary>
+  ///  Regression (issue #126). The labels of the dialog form took the "&" as the mark of an
+  ///  accelerator: 'Delete R&D.txt?' was shown as 'Delete RD.txt?'. The native dialog shows
+  ///  the text as it is.
+  /// </summary>
+  [TestFixture]
+  TStyledTaskDialogAmpersandTests = class
+  public
+    /// <summary>A single "&" is shown as it is.</summary>
+    [Test]
+    procedure LiteralDialogText_SingleAmpersand_IsKept;
+    /// <summary>"&&", the way a caller that knew the old behaviour writes a "&", is shown as one "&".</summary>
+    [Test]
+    procedure LiteralDialogText_DoubleAmpersand_BecomesOne;
+    /// <summary>The address of a link is not changed: a query string needs its "&", also doubled.</summary>
+    [Test]
+    procedure LiteralDialogText_LinkAddress_IsNotChanged;
+    /// <summary>The visible text of a link is shown like the rest of the text.</summary>
+    [Test]
+    procedure LiteralDialogText_LinkText_IsShownLiterally;
+    /// <summary>The title shows the "&" and does not underline the next letter.</summary>
+    [Test]
+    procedure Title_ShowsTheAmpersand;
+    /// <summary>Text and footer are SysLink windows created without the prefix processing.</summary>
+    [Test]
+    procedure TextAndFooter_HaveNoPrefixProcessing;
+    /// <summary>Text, title and footer set to a form show a "&" as it is.</summary>
+    [Test]
+    procedure TextAndFooter_ShowTheAmpersand;
+  end;
+
   [TestFixture]
   TStyledTaskDialogAutoClickDelayTests = class
   public
@@ -183,6 +214,16 @@ type
     CustomButtonFamily: TStyledButtonFamily;
     ButtonBorderWidth, ButtonShadowSize: Integer;
     CustomBorderWidth, CustomShadowSize: Integer;
+    procedure OnTimer(Sender: TObject);
+  end;
+
+  /// <summary>Reads captions and options of the labels of the shown dialog, then closes it.</summary>
+  TAmpersandProbe = class
+  public
+    Timer: TTimer;
+    Found: Boolean;
+    TitleCaption, TextCaption, FooterCaption, AutoSizeCaption: string;
+    TitleAccel, AutoSizeAccel, TextNoPrefix, FooterNoPrefix: Boolean;
     procedure OnTimer(Sender: TObject);
   end;
 
@@ -297,6 +338,32 @@ begin
       Break;
     end;
   end;
+end;
+
+procedure TAmpersandProbe.OnTimer(Sender: TObject);
+var
+  I: Integer;
+  LForm: TStyledTaskDialogForm;
+begin
+  Timer.Enabled := False;
+  for I := 0 to Screen.FormCount - 1 do
+    if Screen.Forms[I] is TStyledTaskDialogForm then
+    begin
+      LForm := TStyledTaskDialogForm(Screen.Forms[I]);
+      Found := True;
+      LForm.TextLabel.HandleNeeded;
+      LForm.FooterTextLabel.HandleNeeded;
+      TitleCaption := LForm.TitleLabel.Caption;
+      TextCaption := LForm.TextLabel.Caption;
+      FooterCaption := LForm.FooterTextLabel.Caption;
+      AutoSizeCaption := LForm.AutoSizeLabel.Caption;
+      TitleAccel := LForm.TitleLabel.ShowAccelChar;
+      AutoSizeAccel := LForm.AutoSizeLabel.ShowAccelChar;
+      TextNoPrefix := (GetWindowLong(LForm.TextLabel.Handle, GWL_STYLE) and LWS_NOPREFIX) <> 0;
+      FooterNoPrefix := (GetWindowLong(LForm.FooterTextLabel.Handle, GWL_STYLE) and LWS_NOPREFIX) <> 0;
+      LForm.ModalResult := mrOk;
+      Break;
+    end;
 end;
 
 procedure TWatchdog.OnTimer(Sender: TObject);
@@ -925,7 +992,113 @@ begin
   end;
 end;
 
+{ TStyledTaskDialogAmpersandTests }
+
+procedure TStyledTaskDialogAmpersandTests.LiteralDialogText_SingleAmpersand_IsKept;
+begin
+  Assert.AreEqual('Delete R&D.txt?', LiteralDialogText('Delete R&D.txt?'));
+  Assert.AreEqual('Tom & Jerry', LiteralDialogText('Tom & Jerry'));
+  Assert.AreEqual('end &', LiteralDialogText('end &'));
+end;
+
+procedure TStyledTaskDialogAmpersandTests.LiteralDialogText_DoubleAmpersand_BecomesOne;
+begin
+  Assert.AreEqual('R&D', LiteralDialogText('R&&D'));
+  Assert.AreEqual('&&', LiteralDialogText('&&&&'), 'every pair becomes one');
+  Assert.AreEqual('&&', LiteralDialogText('&&&'), 'a pair, then the single one');
+end;
+
+procedure TStyledTaskDialogAmpersandTests.LiteralDialogText_LinkAddress_IsNotChanged;
+begin
+  Assert.AreEqual('<a href="http://x.it/?a=1&&b=2">go</a>',
+    LiteralDialogText('<a href="http://x.it/?a=1&&b=2">go</a>'));
+  Assert.AreEqual('<a href="http://x.it/?a=1&b=2">go</a>',
+    LiteralDialogText('<a href="http://x.it/?a=1&b=2">go</a>'));
+end;
+
+procedure TStyledTaskDialogAmpersandTests.LiteralDialogText_LinkText_IsShownLiterally;
+begin
+  Assert.AreEqual('R&D <a href="http://x.it/?a=1&&b=2">R&D</a> &',
+    LiteralDialogText('R&&D <a href="http://x.it/?a=1&&b=2">R&&D</a> &'));
+end;
+
+/// <summary>Shows a dialog with the given title, text and footer and reads its labels.</summary>
+procedure ShowAndReadLabels(const ATitle, AText, AFooter: string; const AProbe: TAmpersandProbe);
+var
+  LDialog: TStyledTaskDialog;
+  LLauncher: TTaskDialogLauncherHandler;
+begin
+  LDialog := TStyledTaskDialog.Create(nil);
+  LLauncher := TTaskDialogLauncherHandler.Create;
+  try
+    AProbe.Timer := TTimer.Create(nil);
+    try
+      AProbe.Timer.Interval := 200;
+      AProbe.Timer.OnTimer := AProbe.OnTimer;
+      AProbe.Timer.Enabled := True;
+      LDialog.Title := ATitle;
+      LDialog.Text := AText;
+      LDialog.FooterText := AFooter;
+      LDialog.CommonButtons := [tcbOk];
+      LLauncher.DoExecute(0, TMsgDlgType.mtInformation, LDialog, '');
+    finally
+      AProbe.Timer.Free;
+    end;
+  finally
+    LLauncher.Free;
+    LDialog.Free;
+  end;
+end;
+
+procedure TStyledTaskDialogAmpersandTests.Title_ShowsTheAmpersand;
+var
+  LProbe: TAmpersandProbe;
+begin
+  LProbe := TAmpersandProbe.Create;
+  try
+    ShowAndReadLabels('Delete R&D.txt?', 'Text', '', LProbe);
+    Assert.IsTrue(LProbe.Found, 'the styled dialog form was shown');
+    Assert.AreEqual('Delete R&D.txt?', LProbe.TitleCaption);
+    Assert.IsFalse(LProbe.TitleAccel, 'the "&" of the title is not an accelerator');
+    Assert.IsFalse(LProbe.AutoSizeAccel, 'the label that measures the text must agree with the text');
+  finally
+    LProbe.Free;
+  end;
+end;
+
+procedure TStyledTaskDialogAmpersandTests.TextAndFooter_HaveNoPrefixProcessing;
+var
+  LProbe: TAmpersandProbe;
+begin
+  LProbe := TAmpersandProbe.Create;
+  try
+    ShowAndReadLabels('Title', 'Text', 'Footer', LProbe);
+    Assert.IsTrue(LProbe.Found, 'the styled dialog form was shown');
+    Assert.IsTrue(LProbe.TextNoPrefix, 'the text link must not process the "&"');
+    Assert.IsTrue(LProbe.FooterNoPrefix, 'the footer link must not process the "&"');
+  finally
+    LProbe.Free;
+  end;
+end;
+
+procedure TStyledTaskDialogAmpersandTests.TextAndFooter_ShowTheAmpersand;
+var
+  LProbe: TAmpersandProbe;
+begin
+  LProbe := TAmpersandProbe.Create;
+  try
+    ShowAndReadLabels('Title', 'Delete R&D.txt? <a href="http://x.it/?a=1&b=2">Tom && Jerry</a>', 'R&&D', LProbe);
+    Assert.IsTrue(LProbe.Found, 'the styled dialog form was shown');
+    Assert.AreEqual('Delete R&D.txt? <a href="http://x.it/?a=1&b=2">Tom & Jerry</a>', LProbe.TextCaption);
+    Assert.AreEqual('R&D', LProbe.FooterCaption);
+    Assert.IsTrue(LProbe.AutoSizeCaption.StartsWith('Delete R&D.txt? '), 'the text that measures the labels shows the "&" too');
+  finally
+    LProbe.Free;
+  end;
+end;
+
 initialization
+  TDUnitX.RegisterTestFixture(TStyledTaskDialogAmpersandTests);
   TDUnitX.RegisterTestFixture(TStyledTaskDialogSmokeTests);
   TDUnitX.RegisterTestFixture(TStyledTaskDialogLifetimeTests);
   TDUnitX.RegisterTestFixture(TStyledTaskDialogRadioTests);

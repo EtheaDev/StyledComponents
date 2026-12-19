@@ -69,6 +69,15 @@ type
       const ADialogBtnFamily: TStyledButtonFamily): Boolean;
   end;
 
+  /// <summary>
+  ///  TLinkLabel for the texts of the dialog: the "&" is shown as it is (LWS_NOPREFIX), as in the
+  ///  native task dialog, instead of marking the next character as an accelerator
+  /// </summary>
+  TStyledDialogLinkLabel = class(TLinkLabel)
+  protected
+    procedure CreateParams(var Params: TCreateParams); override;
+  end;
+
   /// <summary>Base form class for styled task dialogs</summary>
   /// <remarks>
   ///   TStyledTaskDialogForm is the visual form that displays styled task dialogs.
@@ -89,7 +98,7 @@ type
     RadioGroupPanel: TPanel;
     MessageScrollBox: TScrollBox;
     TitleLabel: TLabel;
-    TextLabel: TLinkLabel;
+    TextLabel: TStyledDialogLinkLabel;
     AutoSizeLabel: TLabel;
     YesButton: TStyledButton;
     NoButton: TStyledButton;
@@ -103,7 +112,7 @@ type
     YesToAllButton: TStyledButton;
     HelpButton: TStyledButton;
     CloseButton: TStyledButton;
-    FooterTextLabel: TLinkLabel;
+    FooterTextLabel: TStyledDialogLinkLabel;
     VerificationCheckBox: TCheckBox;
     ExpandButton: TStyledButton;
     ExpandLabel: TLabel;
@@ -358,6 +367,14 @@ procedure UnRegisterTaskDialogFormClass(AFormClass: TStyledTaskDialogFormClass);
 /// <returns>True if an animated form class (with Skia4Delphi support) is registered</returns>
 function AnimatedTaskDialogFormRegistered: Boolean;
 
+/// <summary>The text of a dialog as it is shown: a "&" is literal, as in the native task dialog</summary>
+/// <remarks>
+///   The labels of the dialog do not process the "&" as the mark of an accelerator. A caller that
+///   doubled it (the way it had to be with the old behaviour) still gets one: "&&" is shown as "&".
+///   The address of a link (the attributes of the "&lt;a&gt;" tag) is not changed.
+/// </remarks>
+function LiteralDialogText(const AText: string): string;
+
 implementation
 
 {$R *.dfm}
@@ -381,6 +398,60 @@ var
   _TaskDialogFormClass: TStyledTaskDialogFormClass;
   _DlgButtonClasses: TButtonClasses;
   _DialogPosition: Vcl.Forms.TPosition;
+
+function LiteralDialogText(const AText: string): string;
+var
+  I, LLength: Integer;
+  LInTag: Boolean;
+
+  //"<a" or "</a" (a link): its attributes, the address, are not text to show
+  function StartsLinkTag(const AIndex: Integer): Boolean;
+  begin
+    Result := (AText[AIndex] = '<') and (AIndex < LLength) and
+      ((UpCase(AText[AIndex + 1]) = 'A') or
+       ((AText[AIndex + 1] = '/') and (AIndex + 1 < LLength) and (UpCase(AText[AIndex + 2]) = 'A')));
+  end;
+
+begin
+  LLength := Length(AText);
+  Result := '';
+  LInTag := False;
+  I := 1;
+  while I <= LLength do
+  begin
+    if LInTag then
+    begin
+      if AText[I] = '>' then
+        LInTag := False;
+      Result := Result + AText[I];
+    end
+    else if StartsLinkTag(I) then
+    begin
+      LInTag := True;
+      Result := Result + AText[I];
+    end
+    else if (AText[I] = '&') and (I < LLength) and (AText[I + 1] = '&') then
+    begin
+      //a doubled "&" is one "&" (the way a caller wrote it when it was an accelerator mark)
+      Result := Result + '&';
+      Inc(I);
+    end
+    else
+      Result := Result + AText[I];
+    Inc(I);
+  end;
+end;
+
+procedure TStyledDialogLinkLabel.CreateParams(var Params: TCreateParams);
+begin
+  inherited CreateParams(Params);
+  //The "&" is a character like the others, not the mark of an accelerator
+  //the same condition of TCustomLinkLabel: a SysLink with themes, a STATIC without
+  if StyleServices(Self).Available then
+    Params.Style := Params.Style or LWS_NOPREFIX
+  else
+    Params.Style := Params.Style or SS_NOPREFIX;
+end;
 
 function AnimatedTaskDialogFormRegistered: Boolean;
 begin
@@ -604,7 +675,7 @@ begin
     LRows := TStringList.Create;
     try
       LRows.Text := AValue;
-      FooterTextLabel.Caption := AValue;
+      FooterTextLabel.Caption := LiteralDialogText(AValue);
       if LRows.Count > 1 then
         FooterPanel.Height := FooterPanel.Height * LRows.Count
       else
@@ -917,6 +988,8 @@ begin
   LMessage := FText;
   if AExpanded and (FExpandedText <> '') then
     LMessage := LMessage + sLineBreak + sLineBreak + FExpandedText;
+  //a "&" is a literal character in the texts (not an accelerator mark)
+  LMessage := LiteralDialogText(LMessage);
   if TextLabel.Caption <> LMessage then
   begin
     AutoSizeLabel.Caption := ClearHRefs(LMessage);
@@ -935,9 +1008,9 @@ end;
 
 procedure TStyledTaskDialogForm.SetTitle(const AValue: string);
 begin
-  if TitleLabel.Caption <> AValue then
+  if TitleLabel.Caption <> LiteralDialogText(AValue) then
   begin
-    TitleLabel.Caption :=  AValue;
+    TitleLabel.Caption := LiteralDialogText(AValue);
   end;
 end;
 
@@ -2140,6 +2213,7 @@ begin
 end;
 
 initialization
+  RegisterClass(TStyledDialogLinkLabel); //streamed by the form file
   _DialogPosition := poScreenCenter;
   //Init default Dialog buttons Styles
   SetLength(_DlgButtonClasses, Ord(TMsgDlgBtn.mbClose)+1);

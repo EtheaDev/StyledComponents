@@ -49,7 +49,7 @@ object StyledTaskDialogForm: TStyledTaskDialogForm
       BevelOuter = bvNone
       TabOrder = 0
     end
-    object FooterTextLabel: TLinkLabel
+    object FooterTextLabel: TStyledDialogLinkLabel
       AlignWithMargins = True
       Left = 37
       Top = 4
@@ -124,6 +124,7 @@ object StyledTaskDialogForm: TStyledTaskDialogForm
         Margins.Bottom = 4
         Align = alTop
         Caption = 'Title Text'
+        ShowAccelChar = False
         WordWrap = True
       end
       object AutoSizeLabel: TLabel
@@ -139,9 +140,10 @@ object StyledTaskDialogForm: TStyledTaskDialogForm
         Align = alTop
         AutoSize = False
         Caption = 'AutoSizeLabel'
+        ShowAccelChar = False
         WordWrap = True
       end
-      object TextLabel: TLinkLabel
+      object TextLabel: TStyledDialogLinkLabel
         AlignWithMargins = True
         Left = 4
         Top = 50

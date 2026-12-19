@@ -59,6 +59,17 @@ type
     /// <summary>Regression (T3), vertical toolbar Align=alLeft with FlowStyle fsTopBottomLeftRight.</summary>
     [Test]
     procedure WrapableAutoSize_AlLeft_WidthFollowsTheColumns;
+
+    /// <summary>
+    ///  Regression (issue #123). Alt + a letter that no control claims, with a toolbar on
+    ///  a form without a menu, overflowed the stack: WMSysCommand ended with inherited,
+    ///  TWinControl.WMSysCommand sent CM_APPSYSCOMMAND to the form, the form passed it to
+    ///  the application, the main form broadcast WM_SYSCOMMAND to its csMenuEvents controls
+    ///  and the toolbar received it again, without end. TToolBar does not call inherited
+    ///  for SC_KEYMENU: the command must not leave the toolbar.
+    /// </summary>
+    [Test]
+    procedure KeyMenuCommand_Unhandled_IsNotSentBackToTheForm;
   end;
 
   [TestFixture]
@@ -241,6 +252,18 @@ type
     /// <summary>Regression (G2). Same defect in TStyledCategoryButtons.</summary>
     [Test]
     procedure CategoryButtons_ItemAddedToEmptyCategory_InheritsContainerShape;
+
+    /// <summary>
+    ///  Regression (issue #124). TStyledButtonItem kept the collection it was created in
+    ///  (FCollection) and CategoryButtons used it: an item moved to another category, or to
+    ///  the category of ANOTHER TStyledCategoryButtons, still pointed to the old one, and to
+    ///  a freed category once that was deleted. The owner must follow the current collection.
+    /// </summary>
+    [Test]
+    procedure CategoryButtons_ItemMovedToAnotherControl_FollowsTheNewOwner;
+    /// <summary>Regression (issue #124): the scenario of the report, item moved and old category deleted.</summary>
+    [Test]
+    procedure CategoryButtons_ItemMovedAndOldCategoryDeleted_StillWorks;
   end;
 
 implementation
@@ -248,6 +271,22 @@ implementation
 type
   //Access to the protected AdjustSize that the VCL calls after a resize
   TToolbarAccess = class(TStyledToolbar);
+
+  //A form that counts the CM_APPSYSCOMMAND it receives (a VCL control sends it to its
+  //form to give the application a chance to handle an Alt+key shortcut)
+  TAppSysCommandForm = class(TForm)
+  private
+    FAppSysCommands: Integer;
+    procedure CMAppSysCommand(var Message: TMessage); message CM_APPSYSCOMMAND;
+  public
+    property AppSysCommands: Integer read FAppSysCommands;
+  end;
+
+procedure TAppSysCommandForm.CMAppSysCommand(var Message: TMessage);
+begin
+  Inc(FAppSysCommands);
+  Message.Result := 0;
+end;
 
 { TStyledToolbarTests }
 
@@ -361,6 +400,24 @@ begin
     end;
     Assert.AreEqual(60, LToolbar.Buttons[0].Width, 'button Width after EndUpdate');
     Assert.AreEqual(40, LToolbar.Buttons[0].Height, 'button Height after EndUpdate');
+  finally
+    LForm.Free;
+  end;
+end;
+
+procedure TStyledToolbarTests.KeyMenuCommand_Unhandled_IsNotSentBackToTheForm;
+var
+  LForm: TAppSysCommandForm;
+  LToolbar: TStyledToolbar;
+begin
+  LForm := TAppSysCommandForm.CreateNew(nil);
+  try
+    LToolbar := TStyledToolbar.Create(LForm);
+    LToolbar.Parent := LForm;
+    //Alt+Q: a letter that no button of the toolbar claims
+    LToolbar.Perform(WM_SYSCOMMAND, SC_KEYMENU, Ord('Q'));
+    Assert.AreEqual(0, LForm.AppSysCommands,
+      'the unhandled Alt+key must not go back to the form (endless recursion)');
   finally
     LForm.Free;
   end;
@@ -1477,6 +1534,52 @@ begin
     LItem.Caption := 'A';
     Assert.IsTrue(LItem.StyleDrawType = btEllipse, 'item must inherit the container StyleDrawType');
     Assert.AreEqual(17, LItem.StyleRadius, 'item must inherit the container StyleRadius');
+  finally
+    LForm.Free;
+  end;
+end;
+
+procedure TStyledGroupItemTests.CategoryButtons_ItemMovedToAnotherControl_FollowsTheNewOwner;
+var
+  LForm: TForm;
+  LFirst, LSecond: TStyledCategoryButtons;
+  LItem: TStyledButtonItem;
+begin
+  LForm := TStyledTestUtils.HostForm;
+  try
+    LFirst := TStyledCategoryButtons.Create(LForm);
+    LFirst.Parent := LForm;
+    LFirst.Categories.Add.Caption := 'First';
+    LSecond := TStyledCategoryButtons.Create(LForm);
+    LSecond.Parent := LForm;
+    LSecond.Categories.Add.Caption := 'Second';
+    LItem := LFirst.Categories[0].Items.Add as TStyledButtonItem;
+    Assert.AreSame(LFirst, LItem.CategoryButtons, 'at the start the item belongs to the first control');
+    LItem.Collection := LSecond.Categories[0].Items;
+    Assert.AreSame(LSecond, LItem.CategoryButtons, 'after the move the item belongs to the second control');
+  finally
+    LForm.Free;
+  end;
+end;
+
+procedure TStyledGroupItemTests.CategoryButtons_ItemMovedAndOldCategoryDeleted_StillWorks;
+var
+  LForm: TForm;
+  LButtons: TStyledCategoryButtons;
+  LItem: TStyledButtonItem;
+begin
+  LForm := TStyledTestUtils.HostForm;
+  try
+    LButtons := TStyledCategoryButtons.Create(LForm);
+    LButtons.Parent := LForm;
+    LButtons.Categories.Add.Caption := 'First';
+    LButtons.Categories.Add.Caption := 'Second';
+    LItem := LButtons.Categories[0].Items.Add as TStyledButtonItem;
+    LItem.Collection := LButtons.Categories[1].Items;
+    LButtons.Categories.Delete(0);
+    LItem.StyleRadius := 9; //read freed memory when the owner came from the deleted category
+    Assert.AreEqual(9, LItem.StyleRadius, 'the style of the item is changed');
+    Assert.AreSame(LButtons, LItem.CategoryButtons, 'the item belongs to the control through the new category');
   finally
     LForm.Free;
   end;

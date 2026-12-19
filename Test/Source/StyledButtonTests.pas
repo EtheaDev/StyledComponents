@@ -9,6 +9,7 @@ uses
   System.SysUtils,
   System.Classes,
   Winapi.Windows,
+  Winapi.Messages,
   Vcl.Graphics,
   Vcl.Controls,
   Vcl.Forms,
@@ -107,6 +108,21 @@ type
     /// </summary>
     [Test]
     procedure CNKeyDown_WithShiftDown_DoesNotClick;
+
+    /// <summary>
+    ///  Regression (issue #125). WMKeyUp clicked for every Space, whether or not the key
+    ///  press had started on the button: a dialog opened from the OnKeyDown of another
+    ///  control was answered by the release of the same Space. A standard button clicks
+    ///  only when it received the press.
+    /// </summary>
+    [Test]
+    procedure SpaceKeyUp_WithoutKeyDown_DoesNotClick;
+    /// <summary>The normal press and release of Space still clicks, once.</summary>
+    [Test]
+    procedure SpaceKeyDownAndUp_Clicks;
+    /// <summary>A press that was lost with the focus does not click on the release.</summary>
+    [Test]
+    procedure SpaceKeyUp_AfterFocusLost_DoesNotClick;
   end;
 
 implementation
@@ -321,6 +337,19 @@ end;
 
 { TStyledButtonKeyboardTests }
 
+type
+  //Counts the clicks of a button (a plain object: the OnClick needs a method)
+  TStyledButtonKeyboardTestsCounter = class
+  public
+    Clicks: Integer;
+    procedure CountClick(Sender: TObject);
+  end;
+
+procedure TStyledButtonKeyboardTestsCounter.CountClick(Sender: TObject);
+begin
+  Inc(Clicks);
+end;
+
 procedure TStyledButtonKeyboardTests.CountClick(Sender: TObject);
 begin
   Inc(FClicks);
@@ -396,6 +425,54 @@ begin
   FClicks := 0;
   SendEscape(CountClick, True);
   Assert.AreEqual(0, FClicks, 'Shift+Esc must not click the Cancel button');
+end;
+
+/// <summary>
+///  Sends to a styled button the messages of a Space key: a press (WM_KEYDOWN), a lost
+///  focus (WM_KILLFOCUS) and a release (WM_KEYUP), in the order of AKeys: D, F, U.
+///  Returns the clicks counted.
+/// </summary>
+function SendSpaceKeys(const AKeys: string): Integer;
+var
+  LForm: TForm;
+  LButton: TStyledButton;
+  LCounter: TStyledButtonKeyboardTestsCounter;
+  LKey: Char;
+begin
+  LCounter := TStyledButtonKeyboardTestsCounter.Create;
+  LForm := TStyledTestUtils.HostForm;
+  try
+    LButton := TStyledButton.Create(LForm);
+    LButton.Parent := LForm;
+    LButton.OnClick := LCounter.CountClick;
+    LButton.HandleNeeded;
+    for LKey in AKeys do
+      case LKey of
+        'D': LButton.Perform(WM_KEYDOWN, VK_SPACE, 0);
+        'F': LButton.Perform(WM_KILLFOCUS, 0, 0);
+        'U': LButton.Perform(WM_KEYUP, VK_SPACE, 0);
+      end;
+    Result := LCounter.Clicks;
+  finally
+    LForm.Free;
+    LCounter.Free;
+  end;
+end;
+
+procedure TStyledButtonKeyboardTests.SpaceKeyUp_WithoutKeyDown_DoesNotClick;
+begin
+  Assert.AreEqual(0, SendSpaceKeys('U'), 'a release without a press must not click');
+end;
+
+procedure TStyledButtonKeyboardTests.SpaceKeyDownAndUp_Clicks;
+begin
+  Assert.AreEqual(1, SendSpaceKeys('DU'), 'press and release of Space click once');
+  Assert.AreEqual(1, SendSpaceKeys('DDDU'), 'the auto repeat of the press does not click more');
+end;
+
+procedure TStyledButtonKeyboardTests.SpaceKeyUp_AfterFocusLost_DoesNotClick;
+begin
+  Assert.AreEqual(0, SendSpaceKeys('DFU'), 'the press was lost with the focus: no click');
 end;
 
 initialization

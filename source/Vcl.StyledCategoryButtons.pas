@@ -136,7 +136,6 @@ type
   /// </remarks>
   TStyledButtonItem = class(TButtonItem)
   private
-    FCollection: TButtonCollection;
     //Styled Attributes
     FStyleRadius: Integer;
     FStyleShadowSize: Integer;
@@ -1650,7 +1649,6 @@ end;
 constructor TStyledButtonItem.Create(Collection: TCollection);
 begin
   inherited;
-  FCollection := Collection as TButtonCollection;
   FStyleDrawType := TStyledCategoryButtons._DefaultStyleDrawType;
   FStyleRadius := TStyledCategoryButtons._DefaultStyleRadius;
   FStyleShadowSize := DEFAULT_SHADOW_SIZE;
@@ -1661,10 +1659,10 @@ end;
 
 function TStyledButtonItem.GetStyledCategoryButtons: TStyledCategoryButtons;
 begin
-  if Assigned(FCollection) and Assigned(FCollection.Category) then
-    Result := FCollection.Category.CategoryButtons as TStyledCategoryButtons
-  else
-    Result := nil;
+  //The owner follows the CURRENT collection of the item: it changes when the item is
+  //moved to another category (also of another control); a copy of the collection kept
+  //at creation pointed to the old category, freed once it was deleted (issue #124)
+  Result := inherited CategoryButtons as TStyledCategoryButtons;
 end;
 
 procedure TStyledButtonItem.InvalidateOwner;

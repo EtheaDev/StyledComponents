@@ -9,8 +9,6 @@
 
 ## Components similar to Delphi VCL Buttons, Panels, Toolbar, DbNavigator, BindNavigator, ButtonGroup and CategoryButtons with Custom Graphic Styles, and an advanced, full-customizable TaskDialog, also with animations!
 
-### Actual official version: 4.7.0
-
 ---
 ## Setup for Installation of Components
 
@@ -408,6 +406,13 @@ It also contains performance benchmarks (`StyledPerfTests`) that count heap allo
 Run `Test\run_tests.cmd [Win32|Win64] [Debug|Release]`: it builds the project and writes a NUnit XML report in `Test\Bin\<Platform>\<Config>`.
 
 ### RELEASE NOTES
+19 Dec 2026 - version 4.7.1
+- Fixed stack overflow of TStyledToolbar with Alt+letter on a form without a menu (issue #123)
+- Fixed TStyledButtonItem using a freed category after being moved to another one (issue #124)
+- Fixed a styled button clicked by the release of Space whose press it had not received (issue #125)
+- Fixed the "&" disappearing from title, text and footer of the styled dialogs: it is now shown as is, "&&" as one "&" (issue #126)
+- The test suite now has 174 tests
+
 23 Nov 2026 - version 4.7.0
 - New: a double click on a Styled Button in the Form Designer now works as on a standard VCL button and opens the code editor on the OnClick handler, creating it when it does not exist (issue #121). The Styled Button Editor is still the first item of the context menu (right click). It applies to TStyledGraphicButton, TStyledSpeedButton, TStyledButton, TStyledBitBtn, TStyledToolButton, TStyledAnimatedButton, TStyledAnimatedToolButton and TStyledPanel, which no longer opens its editor with a double click
 

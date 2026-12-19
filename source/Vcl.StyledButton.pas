@@ -174,6 +174,8 @@ type
     FNotificationBadge: TNotificationBadgeAttributes;
     FModalResult: TModalResult;
     FMouseInControl: Boolean;
+    //True from the Space key press received by the button to its release
+    FSpaceDown: Boolean;
     FState: TButtonState;
     FImageMargins: TImageMargins;
 
@@ -452,6 +454,8 @@ type
     procedure WMKeyDown(var Message: TMessage);
     /// <summary>Handles WM_KEYUP message</summary>
     procedure WMKeyUp(var Message: TMessage);
+    /// <summary>Handles WM_KILLFOCUS: a Space press received before is forgotten, so its release does not click</summary>
+    procedure WMKillFocus(var Message: TMessage);
     /// <summary>Handles CM_STYLECHANGED message for VCL Style changes</summary>
     procedure CMStyleChanged(var Message: TMessage);
     /// <summary>Handles CM_ENTER message when button receives focus</summary>
@@ -2520,8 +2524,19 @@ procedure TStyledButtonRender.WMKeyDown(var Message: TMessage);
 begin
   if Message.WParam = VK_SPACE then
   begin
+    FSpaceDown := True;
     State := bsDown;
     FMouseInControl := True;
+    Invalidate;
+  end;
+end;
+
+procedure TStyledButtonRender.WMKillFocus(var Message: TMessage);
+begin
+  if FSpaceDown then
+  begin
+    FSpaceDown := False;
+    State := bsUp;
     Invalidate;
   end;
 end;
@@ -2543,8 +2558,12 @@ procedure TStyledButtonRender.WMKeyUp(var Message: TMessage);
 var
   P: TPoint;
 begin
-  if Message.WParam = VK_SPACE then
+  //Like a standard button: only the release of a Space whose press the button received
+  //clicks (a dialog opened by the OnKeyDown of another control was answered by the
+  //release of the same Space)
+  if (Message.WParam = VK_SPACE) and FSpaceDown then
   begin
+    FSpaceDown := False;
     State := bsUp;
     P := Mouse.CursorPos;
     FMouseInControl := WindowFromPoint(P) = GetHandle;
@@ -7028,6 +7047,7 @@ end;
 
 procedure TCustomStyledButton.WMKillFocus(var Message: TMessage);
 begin
+  FRender.WMKillFocus(Message);
   Invalidate;
   inherited;
 end;

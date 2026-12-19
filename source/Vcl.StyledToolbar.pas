@@ -1924,9 +1924,14 @@ begin
           Exit;
         end;
       end;
-  //Pass every unhandled WM_SYSCOMMAND to the default processing instead of
-  //swallowing it (the VCL TToolBar.WMSysCommand ends with inherited too).
-  inherited;
+  //Pass the unhandled WM_SYSCOMMAND to the default processing, but not SC_KEYMENU:
+  //TWinControl.WMSysCommand would send it to the form (CM_APPSYSCOMMAND), a form
+  //without a menu passes it to the application, the main form broadcasts it to its
+  //csMenuEvents controls and the toolbar receives it again, without end (stack
+  //overflow). The VCL TToolBar.WMSysCommand does not call inherited at all: it ends
+  //after its own handling of SC_KEYMENU.
+  if Message.CmdType and $FFF0 <> SC_KEYMENU then
+    inherited;
 end;
 
 procedure TStyledToolbar.SetList(const AValue: Boolean);
