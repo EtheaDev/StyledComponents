@@ -406,6 +406,9 @@ It also contains performance benchmarks (`StyledPerfTests`) that count heap allo
 Run `Test\run_tests.cmd [Win32|Win64] [Debug|Release]`: it builds the project and writes a NUnit XML report in `Test\Bin\<Platform>\<Config>`.
 
 ### RELEASE NOTES
+20 Dec 2026 - version 4.7.2
+- Fixed compilation error of 4.7.1 with Delphi XE6 and 10.3
+
 19 Dec 2026 - version 4.7.1
 - Fixed stack overflow of TStyledToolbar with Alt+letter on a form without a menu (issue #123)
 - Fixed TStyledButtonItem using a freed category after being moved to another one (issue #124)

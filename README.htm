@@ -466,6 +466,10 @@ TaskDialog -&gt; StyledTaskDialog</p>
 It also contains performance benchmarks (<code>StyledPerfTests</code>) that count heap allocations and time per paint and fail above a ceiling, locking the 4.3.0 optimizations against regressions.
 Run <code>Test\run_tests.cmd [Win32|Win64] [Debug|Release]</code>: it builds the project and writes a NUnit XML report in <code>Test\Bin\&lt;Platform&gt;\&lt;Config&gt;</code>.</p>
 <h3 id="release-notes">RELEASE NOTES</h3>
+<p>20 Dec 2026 - version 4.7.2</p>
+<ul>
+<li>Fixed compilation error of 4.7.1 with Delphi XE6 and 10.3</li>
+</ul>
 <p>19 Dec 2026 - version 4.7.1</p>
 <ul>
 <li>Fixed stack overflow of TStyledToolbar with Alt+letter on a form without a menu (issue #123)</li>

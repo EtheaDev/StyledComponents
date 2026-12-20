@@ -447,7 +447,11 @@ begin
   inherited CreateParams(Params);
   //The "&" is a character like the others, not the mark of an accelerator
   //the same condition of TCustomLinkLabel: a SysLink with themes, a STATIC without
+  {$IFDEF D10_4+}
   if StyleServices(Self).Available then
+  {$ELSE}
+  if StyleServices.Available then
+  {$ENDIF}
     Params.Style := Params.Style or LWS_NOPREFIX
   else
     Params.Style := Params.Style or SS_NOPREFIX;
